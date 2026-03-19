@@ -24,7 +24,11 @@ enum Command {
     /// Print a message by ID
     Read { id: String },
     /// Wait for the next new message and print a summary
-    Wait,
+    Wait {
+        /// Timeout in seconds (default: 60)
+        #[arg(short, long, default_value_t = 60)]
+        timeout: u64,
+    },
 }
 
 fn random_string() -> String {
@@ -113,7 +117,7 @@ fn main() {
             println!("{}", serde_json::to_string_pretty(&message).unwrap());
         }
 
-        Command::Wait => {
+        Command::Wait { timeout } => {
             let cfg = ensure_account();
             let api = Api::new(Some(cfg.token));
 
@@ -131,8 +135,16 @@ fn main() {
 
             eprintln!("Waiting for new message...");
 
+            let deadline = std::time::Instant::now() + Duration::from_secs(timeout);
+            let poll = Duration::from_secs(5);
+
             loop {
-                thread::sleep(Duration::from_secs(5));
+                let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+                if remaining.is_zero() {
+                    eprintln!("Timed out waiting for a message.");
+                    std::process::exit(1);
+                }
+                thread::sleep(poll.min(remaining));
 
                 let messages = match api.list_messages() {
                     Ok(m) => m,
