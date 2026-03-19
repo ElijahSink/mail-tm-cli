@@ -20,7 +20,11 @@ enum Command {
     /// Delete the current account and clear local credentials
     Delete,
     /// List messages in the inbox
-    List,
+    List {
+        /// Maximum number of messages to return
+        #[arg(short, long)]
+        limit: Option<usize>,
+    },
     /// Print a message by ID
     Read { id: String },
     /// Wait for the next new message and print a summary
@@ -103,10 +107,13 @@ fn main() {
             println!("Account deleted.");
         }
 
-        Command::List => {
+        Command::List { limit } => {
             let cfg = ensure_account();
             let api = Api::new(Some(cfg.token));
-            let messages = api.list_messages().expect("failed to fetch messages");
+            let mut messages = api.list_messages().expect("failed to fetch messages");
+            if let Some(n) = limit {
+                messages.truncate(n);
+            }
             println!("{}", serde_json::to_string_pretty(&messages).unwrap());
         }
 
@@ -124,14 +131,9 @@ fn main() {
             let initial: std::collections::HashSet<String> = api
                 .list_messages()
                 .expect("failed to fetch messages")
-                .get("hydra:member")
-                .and_then(|m| m.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|m| m.get("id").and_then(|v| v.as_str()).map(String::from))
-                        .collect()
-                })
-                .unwrap_or_default();
+                .iter()
+                .filter_map(|m| m.get("id").and_then(|v| v.as_str()).map(String::from))
+                .collect();
 
             eprintln!("Waiting for new message...");
 
@@ -154,13 +156,7 @@ fn main() {
                     }
                 };
 
-                let members = messages
-                    .get("hydra:member")
-                    .and_then(|m| m.as_array())
-                    .cloned()
-                    .unwrap_or_default();
-
-                for msg in &members {
+                for msg in &messages {
                     let id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
                     if !initial.contains(id) {
                         let from = msg

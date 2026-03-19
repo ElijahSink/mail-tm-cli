@@ -111,14 +111,20 @@ impl Api {
         }
     }
 
-    pub fn list_messages(&self) -> Result<Value, String> {
+    pub fn list_messages(&self) -> Result<Vec<Value>, String> {
         let resp = self
             .client
             .get(format!("{BASE}/messages"))
             .header(AUTHORIZATION, self.auth_header())
             .send()
             .map_err(|e| e.to_string())?;
-        resp.json().map_err(|e| e.to_string())
+        let body: Value = resp.json().map_err(|e| e.to_string())?;
+        let members = body
+            .get("hydra:member")
+            .and_then(|m| m.as_array())
+            .cloned()
+            .unwrap_or_default();
+        Ok(members)
     }
 
     pub fn get_message(&self, id: &str) -> Result<Value, String> {
