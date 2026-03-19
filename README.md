@@ -23,4 +23,12 @@ mail-tm delete        # Delete the account and clear local credentials
 
 `list` and `read` output raw JSON from the API.
 
-Credentials are cached at `~/.config/mail-tm/config.json`. The account persists until you run `delete` or it expires on the mail.tm side.
+Credentials are cached using the [`dirs`](https://crates.io/crates/dirs) crate (`config_dir()`):
+
+| OS | Path |
+|----|------|
+| macOS | `~/Library/Application Support/mail-tm/config.json` |
+| Linux | `~/.config/mail-tm/config.json` |
+| Windows | `%APPDATA%\mail-tm\config.json` |
+
+The account persists until you run `delete`.

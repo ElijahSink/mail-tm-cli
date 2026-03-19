@@ -37,12 +37,21 @@ fn random_string() -> String {
 }
 
 fn ensure_account() -> config::Config {
-    if let Some(cfg) = config::load() {
+    if let Some(mut cfg) = config::load() {
         let api = Api::new(Some(cfg.token.clone()));
         if api.get_account().is_ok() {
             return cfg;
         }
-        eprintln!("Cached account is no longer valid, creating a new one...");
+        // Token may have expired — try re-authenticating before giving up
+        if let Ok(token_resp) = api.get_token(&cfg.address, &cfg.password) {
+            cfg.token = token_resp.token;
+            let api = Api::new(Some(cfg.token.clone()));
+            if api.get_account().is_ok() {
+                config::save(&cfg);
+                return cfg;
+            }
+        }
+        eprintln!("Cached account is no longer valid. Creating a new address...");
         config::clear();
     }
 
